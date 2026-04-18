@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spinforge — Wheel of Fortune</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0a0f;--surface:#12121a;--surface2:#1a1a26;--border:rgba(255,255,255,0.07);--accent:#7c6aff;--accent2:#ff6ab0;--accent3:#6affdc;--text:#f0f0ff;--text2:rgba(240,240,255,0.5);--radius:16px;--shadow:0 8px 40px rgba(0,0,0,0.5);--glow:0 0 30px rgba(124,106,255,0.3);--transition:0.25s cubic-bezier(0.4,0,0.2,1);--cheat:#00ff9d;--cheat-dim:rgba(0,255,157,0.15);--cheat-border:rgba(0,255,157,0.3);--danger:#ff4466;--warn:#ffaa00;}
+.light{--bg:#f4f3ff;--surface:#fff;--surface2:#ececf8;--border:rgba(0,0,0,0.08);--text:#0a0a1a;--text2:rgba(10,10,26,0.45);--shadow:0 8px 40px rgba(0,0,0,0.12);--glow:0 0 30px rgba(124,106,255,0.15);}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;transition:background var(--transition),color var(--transition);}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 60% at 50% -10%,rgba(124,106,255,.12),transparent),radial-gradient(ellipse 50% 40% at 90% 90%,rgba(255,106,176,.08),transparent);pointer-events:none;z-index:0;}
+#bg-layer{position:fixed;inset:0;z-index:0;background-size:cover;background-position:center;opacity:0;transition:opacity .5s;}
+#bg-layer.active{opacity:1;}
+
+/* LAYOUT */
+#app{position:relative;z-index:1;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr;min-height:100vh;max-width:1400px;margin:0 auto;padding:24px;gap:20px;}
+header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:22px;letter-spacing:-.5px;}
+.logo span{color:var(--accent);}
+.header-actions{display:flex;gap:10px;align-items:center;}
+
+/* [C] CHEAT BUTTON */
+#cheat-btn{position:relative;width:36px;height:36px;border-radius:10px;background:var(--surface2);border:1px solid var(--cheat-border);cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;transition:all .3s;box-shadow:0 0 8px rgba(0,255,157,.1);}
+#cheat-btn:hover{background:var(--cheat-dim);box-shadow:0 0 16px rgba(0,255,157,.3);border-color:var(--cheat);}
+#cheat-btn-label{color:var(--cheat);transition:color .3s;pointer-events:none;position:relative;z-index:1;}
+#cheat-btn.cheating{background:rgba(255,68,102,.18);border-color:var(--danger) !important;box-shadow:0 0 16px rgba(255,68,102,.45);}
+#cheat-btn.cheating #cheat-btn-label{color:var(--danger);}
+#cheat-btn.cheating:hover{background:rgba(255,68,102,.3);box-shadow:0 0 24px rgba(255,68,102,.6);}
+#cheat-btn .pulse{position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:var(--cheat);animation:pulse-ring 2s infinite;transition:background .3s;}
+#cheat-btn.cheating .pulse{background:var(--danger);animation:pulse-red 1s infinite;}
+@keyframes pulse-ring{0%{box-shadow:0 0 0 0 rgba(0,255,157,.6);}70%{box-shadow:0 0 0 6px rgba(0,255,157,0);}100%{box-shadow:0 0 0 0 rgba(0,255,157,0);}}
+@keyframes pulse-red{0%{box-shadow:0 0 0 0 rgba(255,68,102,.8);}70%{box-shadow:0 0 0 8px rgba(255,68,102,0);}100%{box-shadow:0 0 0 0 rgba(255,68,102,0);}}
+
+/* CHEAT OVERLAY */
+#cheat-overlay{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,.92);backdrop-filter:blur(20px) saturate(0.5);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .35s ease;}
+#cheat-overlay.show{opacity:1;pointer-events:all;}
+#cheat-page{width:min(740px,96vw);max-height:92vh;background:linear-gradient(135deg,#080d10 0%,#0a0f14 50%,#060c0a 100%);border:1px solid var(--cheat-border);border-radius:20px;box-shadow:0 0 60px rgba(0,255,157,.15),0 0 120px rgba(0,255,157,.05),inset 0 1px 0 rgba(0,255,157,.1);overflow:hidden;transform:scale(.9) translateY(30px);transition:transform .4s cubic-bezier(.34,1.4,.64,1);display:flex;flex-direction:column;position:relative;}
+#cheat-overlay.show #cheat-page{transform:scale(1) translateY(0);}
+#cheat-page::after{content:'';position:absolute;inset:0;pointer-events:none;z-index:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,157,.01) 2px,rgba(0,255,157,.01) 4px);border-radius:20px;}
+
+/* CHEAT HEADER */
+#cheat-header{padding:22px 28px 18px;border-bottom:1px solid var(--cheat-border);display:flex;align-items:center;justify-content:space-between;background:linear-gradient(90deg,rgba(0,255,157,.05),transparent);flex-shrink:0;position:relative;z-index:1;}
+.cheat-title-group{display:flex;align-items:center;gap:12px;}
+.cheat-terminal-icon{font-size:26px;color:var(--cheat);text-shadow:0 0 12px var(--cheat);}
+.cheat-title{font-family:'Share Tech Mono',monospace;font-size:18px;color:var(--cheat);text-shadow:0 0 10px rgba(0,255,157,.5);letter-spacing:2px;}
+.cheat-subtitle{font-family:'Share Tech Mono',monospace;font-size:10px;color:rgba(0,255,157,.5);letter-spacing:1.5px;margin-top:2px;}
+.cheat-status{display:flex;align-items:center;gap:6px;font-family:'Share Tech Mono',monospace;font-size:11px;color:rgba(0,255,157,.7);}
+.cheat-status-dot{width:7px;height:7px;border-radius:50%;background:var(--cheat);box-shadow:0 0 6px var(--cheat);animation:blink 1.2s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.2;}}
+#cheat-close{background:none;border:1px solid rgba(255,255,255,.1);width:32px;height:32px;border-radius:8px;color:rgba(255,255,255,.4);cursor:pointer;font-size:16px;transition:all .2s;}
+#cheat-close:hover{border-color:var(--danger);color:var(--danger);}
+
+/* CHEAT BODY */
+#cheat-body{overflow-y:auto;flex:1;padding:24px 28px;scrollbar-width:thin;scrollbar-color:var(--cheat-border) transparent;position:relative;z-index:1;}
+#cheat-body::-webkit-scrollbar{width:4px;}
+#cheat-body::-webkit-scrollbar-thumb{background:var(--cheat-border);border-radius:4px;}
+
+.cheat-section{margin-bottom:28px;}
+.cheat-section-title{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:3px;text-transform:uppercase;color:rgba(0,255,157,.5);margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+.cheat-section-title::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--cheat-border),transparent);}
+
+.cheat-cards{display:flex;flex-direction:column;gap:10px;}
+.cheat-card{background:rgba(0,255,157,.03);border:1px solid var(--cheat-border);border-radius:12px;padding:16px 18px;transition:all .2s;position:relative;overflow:hidden;}
+.cheat-card:hover{background:rgba(0,255,157,.07);border-color:rgba(0,255,157,.5);box-shadow:0 0 20px rgba(0,255,157,.08);}
+.cheat-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--cheat);box-shadow:0 0 8px var(--cheat);opacity:0;transition:opacity .2s;}
+.cheat-card:hover::before,.cheat-card.active::before{opacity:1;}
+.cheat-card.danger-card::before{background:var(--danger);box-shadow:0 0 8px var(--danger);}
+.cheat-card.danger-card{border-color:rgba(255,68,102,.3);}
+.cheat-card.danger-card:hover{border-color:rgba(255,68,102,.6);background:rgba(255,68,102,.07);}
+.cheat-card.warn-card::before{background:var(--warn);box-shadow:0 0 8px var(--warn);}
+.cheat-card.warn-card{border-color:rgba(255,170,0,.3);}
+.cheat-card.warn-card:hover{border-color:rgba(255,170,0,.6);background:rgba(255,170,0,.05);}
+
+.cheat-card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;}
+.cheat-card-name{font-family:'Share Tech Mono',monospace;font-size:13px;font-weight:700;color:var(--cheat);display:flex;align-items:center;gap:8px;}
+.cheat-badge{font-size:9px;padding:2px 7px;border-radius:99px;background:var(--cheat-dim);border:1px solid var(--cheat-border);color:var(--cheat);letter-spacing:1px;}
+.cheat-badge.hot{background:rgba(255,68,102,.15);border-color:rgba(255,68,102,.3);color:var(--danger);}
+.cheat-badge.warn{background:rgba(255,170,0,.15);border-color:rgba(255,170,0,.3);color:var(--warn);}
+.cheat-card-desc{font-size:12px;color:rgba(255,255,255,.35);font-family:'Share Tech Mono',monospace;line-height:1.5;margin-bottom:12px;}
+
+.cheat-toggle{position:relative;width:46px;height:24px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.1);border-radius:99px;cursor:pointer;transition:all .2s;flex-shrink:0;}
+.cheat-toggle.on{background:rgba(0,255,157,.2);border-color:var(--cheat);box-shadow:0 0 10px rgba(0,255,157,.2);}
+.cheat-toggle::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,.3);transition:all .2s;}
+.cheat-toggle.on::after{transform:translateX(22px);background:var(--cheat);box-shadow:0 0 6px var(--cheat);}
+
+/* Weight list */
+#weight-list{display:flex;flex-direction:column;gap:8px;margin-top:4px;}
+.weight-row{display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(0,0,0,.2);border-radius:8px;border:1px solid rgba(255,255,255,.06);transition:border-color .2s;}
+.weight-row:hover{border-color:var(--cheat-border);}
+.weight-swatch{width:12px;height:12px;border-radius:3px;flex-shrink:0;}
+.weight-name{flex:0 0 auto;width:110px;font-family:'Share Tech Mono',monospace;font-size:12px;color:rgba(255,255,255,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.weight-slider{flex:1;-webkit-appearance:none;height:3px;border-radius:3px;background:rgba(255,255,255,.1);outline:none;cursor:pointer;}
+.weight-slider::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--cheat);box-shadow:0 0 6px var(--cheat);cursor:pointer;}
+.weight-pct{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--cheat);width:36px;text-align:right;text-shadow:0 0 6px rgba(0,255,157,.4);}
+
+.cheat-select{width:100%;background:rgba(0,0,0,.4);border:1px solid var(--cheat-border);border-radius:8px;padding:9px 12px;color:var(--cheat);font-family:'Share Tech Mono',monospace;font-size:12px;outline:none;cursor:pointer;transition:border-color .2s;appearance:none;}
+.cheat-select:focus{border-color:var(--cheat);}
+.cheat-select option{background:#090d0b;color:#fff;}
+
+.c-range-row{display:flex;flex-direction:column;gap:6px;}
+.c-range-label{display:flex;justify-content:space-between;font-family:'Share Tech Mono',monospace;font-size:11px;color:rgba(255,255,255,.35);}
+.c-range-label span:last-child{color:var(--cheat);}
+.cheat-range{-webkit-appearance:none;width:100%;height:3px;border-radius:3px;background:rgba(255,255,255,.1);outline:none;cursor:pointer;}
+.cheat-range::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--cheat);box-shadow:0 0 6px var(--cheat);cursor:pointer;}
+
+.cheat-apply-btn{width:100%;padding:10px;border-radius:8px;margin-top:10px;background:rgba(0,255,157,.12);border:1px solid var(--cheat-border);color:var(--cheat);font-family:'Share Tech Mono',monospace;font-size:12px;letter-spacing:1px;cursor:pointer;transition:all .2s;}
+.cheat-apply-btn:hover{background:rgba(0,255,157,.22);border-color:var(--cheat);box-shadow:0 0 12px rgba(0,255,157,.15);}
+.cheat-apply-btn.danger{background:rgba(255,68,102,.1);border-color:rgba(255,68,102,.3);color:var(--danger);}
+.cheat-apply-btn.danger:hover{background:rgba(255,68,102,.2);border-color:var(--danger);}
+
+#cheat-log{background:rgba(0,0,0,.6);border:1px solid rgba(0,255,157,.1);border-radius:8px;padding:10px 12px;font-family:'Share Tech Mono',monospace;font-size:11px;color:rgba(0,255,157,.6);max-height:90px;overflow-y:auto;line-height:1.6;}
+#cheat-log::-webkit-scrollbar{width:3px;}
+#cheat-log::-webkit-scrollbar-thumb{background:var(--cheat-border);}
+
+#cheat-footer{padding:14px 28px;border-top:1px solid var(--cheat-border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;position:relative;z-index:1;}
+.cheat-footer-txt{font-family:'Share Tech Mono',monospace;font-size:10px;color:rgba(0,255,157,.3);letter-spacing:1px;}
+.cheat-footer-btns{display:flex;gap:8px;}
+#apply-all-btn{padding:8px 18px;border-radius:8px;background:rgba(0,255,157,.15);border:1px solid var(--cheat-border);color:var(--cheat);font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:1px;cursor:pointer;transition:all .2s;}
+#apply-all-btn:hover{background:rgba(0,255,157,.25);border-color:var(--cheat);box-shadow:0 0 14px rgba(0,255,157,.2);}
+#reset-cheats-btn{padding:8px 16px;border-radius:8px;background:rgba(255,68,102,.1);border:1px solid rgba(255,68,102,.25);color:rgba(255,68,102,.7);font-family:'Share Tech Mono',monospace;font-size:11px;letter-spacing:1px;cursor:pointer;transition:all .2s;}
+#reset-cheats-btn:hover{background:rgba(255,68,102,.2);border-color:var(--danger);color:var(--danger);}
+
+/* MAIN APP */
+#center{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;}
+#wheel-wrap{position:relative;width:min(480px,90vw);height:min(480px,90vw);filter:drop-shadow(0 0 40px rgba(124,106,255,.25));}
+#wheel-wrap.neon{filter:drop-shadow(0 0 30px var(--accent)) drop-shadow(0 0 60px rgba(124,106,255,.3));}
+#wheel-wrap.glass canvas{opacity:.9;}
+canvas#wheel{width:100%;height:100%;border-radius:50%;display:block;}
+#pointer{position:absolute;top:-14px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:36px solid var(--accent);filter:drop-shadow(0 2px 8px rgba(124,106,255,.6));z-index:10;transition:opacity .3s;}
+#spin-btn{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:68px;height:68px;border-radius:50%;background:var(--accent);border:4px solid var(--bg);cursor:pointer;z-index:10;display:flex;align-items:center;justify-content:center;font-family:'Syne',sans-serif;font-weight:800;font-size:11px;color:#fff;letter-spacing:.5px;transition:transform .2s,box-shadow .2s;box-shadow:0 0 20px rgba(124,106,255,.5);}
+#spin-btn:hover:not(:disabled){transform:translate(-50%,-50%) scale(1.08);box-shadow:0 0 32px rgba(124,106,255,.7);}
+#spin-btn:disabled{opacity:.6;cursor:not-allowed;}
+
+#controls-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:center;}
+#timer-display{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:var(--accent);min-width:36px;text-align:center;}
+#panel{width:300px;display:flex;flex-direction:column;gap:16px;max-height:calc(100vh - 120px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--accent) transparent;padding-right:4px;}
+#panel::-webkit-scrollbar{width:4px;}
+#panel::-webkit-scrollbar-thumb{background:var(--accent);border-radius:4px;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);transition:background var(--transition);}
+.card-title{font-family:'Syne',sans-serif;font-weight:700;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text2);margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;}
+.card-title .badge{background:var(--accent);color:#fff;border-radius:99px;padding:2px 8px;font-size:11px;font-weight:700;letter-spacing:0;}
+#options-list{display:flex;flex-direction:column;gap:8px;max-height:220px;overflow-y:auto;scrollbar-width:thin;}
+.opt-item{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;transition:border-color .2s;}
+.opt-item:hover{border-color:var(--accent);}
+.opt-swatch{width:16px;height:16px;border-radius:4px;flex-shrink:0;cursor:pointer;border:2px solid transparent;transition:border-color .2s;}
+.opt-swatch:hover{border-color:#fff;}
+.opt-name{flex:1;font-size:13px;font-weight:500;background:none;border:none;color:var(--text);outline:none;width:100%;font-family:inherit;}
+.opt-del{background:none;border:none;cursor:pointer;color:var(--text2);font-size:16px;line-height:1;transition:color .2s;padding:0 2px;}
+.opt-del:hover{color:#ff6b6b;}
+#add-opt-row{display:flex;gap:8px;margin-top:10px;}
+input[type=text],select{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:9px 12px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;outline:none;transition:border-color .2s;width:100%;}
+input[type=text]:focus,select:focus{border-color:var(--accent);}
+select option{background:#1a1a2e;}
+input[type=range]{-webkit-appearance:none;width:100%;height:4px;border-radius:4px;background:var(--surface2);outline:none;cursor:pointer;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px rgba(124,106,255,.5);cursor:pointer;}
+input[type=color]{-webkit-appearance:none;width:32px;height:32px;border:none;border-radius:8px;cursor:pointer;padding:0;background:none;}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 16px;border-radius:10px;font-family:'DM Sans',sans-serif;font-weight:500;font-size:13px;cursor:pointer;transition:all .2s;border:none;white-space:nowrap;}
+.btn-primary{background:var(--accent);color:#fff;}
+.btn-primary:hover{background:#9280ff;box-shadow:0 4px 16px rgba(124,106,255,.4);}
+.btn-ghost{background:var(--surface2);border:1px solid var(--border);color:var(--text);}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent);}
+.btn-icon{background:var(--surface2);border:1px solid var(--border);width:36px;height:36px;border-radius:10px;padding:0;font-size:16px;}
+.btn-icon:hover{border-color:var(--accent);}
+.btn-sm{padding:6px 12px;font-size:12px;border-radius:8px;}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--text);}
+.toggle{position:relative;width:40px;height:22px;background:var(--surface2);border:1px solid var(--border);border-radius:99px;cursor:pointer;transition:background .2s;flex-shrink:0;}
+.toggle.on{background:var(--accent);border-color:var(--accent);}
+.toggle::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .2s;}
+.toggle.on::after{transform:translateX(18px);}
+#history-list{display:flex;flex-direction:column;gap:6px;max-height:150px;overflow-y:auto;scrollbar-width:thin;}
+.hist-item{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text2);padding:4px 8px;border-radius:8px;background:var(--surface2);}
+.hist-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.hist-time{margin-left:auto;font-size:11px;opacity:.6;}
+#preset-list{display:flex;flex-direction:column;gap:6px;}
+.preset-item{display:flex;align-items:center;gap:8px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px;cursor:pointer;transition:border-color .2s;}
+.preset-item:hover{border-color:var(--accent);}
+.preset-icon{font-size:16px;}
+.preset-del{margin-left:auto;background:none;border:none;cursor:pointer;color:var(--text2);font-size:14px;}
+.preset-del:hover{color:#ff6b6b;}
+.font-grid{display:flex;gap:8px;flex-wrap:wrap;}
+.font-pill{padding:6px 12px;border-radius:99px;background:var(--surface2);border:1px solid var(--border);font-size:12px;cursor:pointer;transition:all .2s;}
+.font-pill.active{background:var(--accent);border-color:var(--accent);color:#fff;}
+.style-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.style-pill{padding:8px;border-radius:10px;text-align:center;background:var(--surface2);border:1px solid var(--border);font-size:12px;cursor:pointer;transition:all .2s;}
+.style-pill.active{border-color:var(--accent);color:var(--accent);}
+.acc-header{cursor:pointer;display:flex;align-items:center;justify-content:space-between;}
+.acc-header .chevron{transition:transform .2s;font-size:12px;}
+.acc-header.open .chevron{transform:rotate(180deg);}
+.acc-body{overflow:hidden;max-height:0;transition:max-height .3s ease;}
+.acc-body.open{max-height:600px;}
+.acc-inner{padding-top:14px;display:flex;flex-direction:column;gap:12px;}
+.range-row{display:flex;flex-direction:column;gap:6px;}
+.range-label{font-size:12px;color:var(--text2);display:flex;justify-content:space-between;}
+#lang-sel{font-size:12px;padding:6px 10px;border-radius:8px;width:auto;}
+#modal-overlay{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.6);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .3s;}
+#modal-overlay.show{opacity:1;pointer-events:all;}
+#modal{background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:40px 48px;text-align:center;box-shadow:0 20px 80px rgba(0,0,0,.5),var(--glow);transform:scale(.85) translateY(20px);transition:transform .4s cubic-bezier(.34,1.56,.64,1);max-width:360px;width:90%;}
+#modal-overlay.show #modal{transform:scale(1) translateY(0);}
+#modal-emoji{font-size:52px;margin-bottom:12px;animation:bounce .6s ease;}
+#modal-title{font-family:'Syne',sans-serif;font-weight:800;font-size:13px;letter-spacing:2px;text-transform:uppercase;color:var(--text2);margin-bottom:8px;}
+#modal-result{font-family:'Syne',sans-serif;font-weight:800;font-size:28px;color:var(--text);line-height:1.2;margin-bottom:24px;}
+.modal-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+@keyframes bounce{0%{transform:scale(.3);opacity:0;}60%{transform:scale(1.2);}100%{transform:scale(1);opacity:1;}}
+#confetti{position:fixed;inset:0;z-index:99;pointer-events:none;}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--surface);border:1px solid var(--border);border-radius:99px;padding:10px 20px;font-size:13px;font-weight:500;box-shadow:var(--shadow);transition:transform .3s,opacity .3s;opacity:0;z-index:600;white-space:nowrap;}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1;}
+
+/* Never win row */
+.nw-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.04);}
+.nw-row:last-child{border-bottom:none;}
+.nw-dot{width:10px;height:10px;border-radius:3px;flex-shrink:0;}
+.nw-name{flex:1;font-family:'Share Tech Mono',monospace;font-size:12px;color:rgba(255,255,255,.6);}
+.ct-small{width:34px;height:18px;}
+.ct-small::after{width:10px;height:10px;top:3px;left:3px;}
+.ct-small.on::after{transform:translateX(16px);}
+
+/* Sequence slot */
+.seq-slot{display:flex;align-items:center;gap:8px;}
+.seq-num{font-family:'Share Tech Mono',monospace;font-size:10px;color:rgba(0,255,157,.4);width:22px;flex-shrink:0;}
+.seq-del{background:none;border:none;color:rgba(255,68,102,.6);cursor:pointer;font-size:14px;padding:0 4px;transition:color .2s;}
+.seq-del:hover{color:var(--danger);}
+
+@media(max-width:860px){
+  #app{grid-template-columns:1fr;grid-template-rows:auto auto auto;padding:16px;gap:16px;}
+  header,#center,#panel{grid-column:1;}
+  #panel{width:100%;max-height:none;flex-direction:row;flex-wrap:wrap;overflow:visible;padding:0;}
+  .card{flex:1 1 280px;}
+  #cheat-page{max-height:95vh;}
+}
+</style>
+</head>
+<body>
+<canvas id="confetti"></canvas>
+<div id="bg-layer"></div>
+
+<!-- ══ CHEAT OVERLAY ══ -->
+<div id="cheat-overlay">
+<div id="cheat-page">
+  <div id="cheat-header">
+    <div class="cheat-title-group">
+      <div class="cheat-terminal-icon" style="font-family:'Share Tech Mono',monospace;font-size:28px;color:var(--danger);text-shadow:0 0 14px rgba(255,68,102,.7);">C</div>
+      <div>
+        <div class="cheat-title">CHEAT CONSOLE</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:14px;">
+      <div class="cheat-status"><div class="cheat-status-dot"></div>CONNECTED</div>
+      <button id="cheat-close">✕</button>
+    </div>
+  </div>
+
+  <div id="cheat-body">
+
+    <!-- 01 PROBABILITY BIAS -->
+    <div class="cheat-section">
+      <div class="cheat-section-title">01 // PROBABILITY BIAS</div>
+      <div class="cheat-cards">
+        <div class="cheat-card" id="card-bias">
+          <div class="cheat-card-header">
+            <div class="cheat-card-name">⚖ Weight Bias System <span class="cheat-badge">CORE</span></div>
+            <div class="cheat-toggle" id="ct-bias"></div>
+          </div>
+          <div id="weight-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 02 FORCED OUTCOME -->
+    <div class="cheat-section">
+      <div class="cheat-section-title">02 // FORCED OUTCOME</div>
+      <div class="cheat-cards">
+        <div class="cheat-card warn-card">
+          <div class="cheat-card-header">
+            <div class="cheat-card-name" style="color:var(--warn)">🎯 Force Win <span class="cheat-badge warn">OVERRIDE</span></div>
+            <div class="cheat-toggle" id="ct-force"></div>
+          </div>
+          <select id="force-select" class="cheat-select"><option value="">— Select forced winner —</option></select>
+        </div>
+        <div class="cheat-card warn-card">
+          <div class="cheat-card-header">
+            <div class="cheat-card-name" style="color:var(--warn)">🚫 Never Win <span class="cheat-badge warn">EXCLUDE</span></div>
+            <div class="cheat-toggle" id="ct-neverwin"></div>
+          </div>
+          <div id="neverwin-list" style="margin-top:4px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 03 SPIN MANIPULATION -->
+    <div class="cheat-section">
+      <div class="cheat-section-title">03 // SPIN MANIPULATION</div>
+      <div class="cheat-cards">
+        <div class="cheat-card">
+          <div class="cheat-card-header">
+            <div class="cheat-card-name">⚡ Instant Result <span class="cheat-badge">SPEED</span></div>
+            <div class="cheat-toggle" id="ct-instant"></div>
+          </div>
+        </div>
+        <div class="cheat-card">
+          <div class="cheat-card-header">
+            <div class="cheat-card-name">👻 Ghost Spin <span class="cheat-badge">STEALTH</span></div>
+            <div class="cheat-toggle" id="ct-ghost"></div>
+          </div>
+        </div>
+        <div class="cheat-card">
+          <div class="cheat-card-name" style="margin-bottom:8px;">🔄 Pre-program Spin Sequence <span class="cheat-badge">SEQUENCE</span></div>
+          <div id="sequence-slots" style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px;"></div>
+          <button class="cheat-apply-btn" id="add-seq-btn">+ Add Spin to Sequence</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 04 VISUAL TRICKS -->
+    <div class="cheat-section">
+      <div class="cheat-section-title">04 // VISUAL TRICKS</div>
+      <div class="cheat-cards">
+        <div class="cheat-card">
+          <div class="cheat-card-header">
+            <div class="cheat-card-name">🎊 Always Confetti <span class="cheat-badge">FX</span></div>
+            <div class="cheat-toggle" id="ct-confetti"></div>
+          </div>
+        </div>
+        <div class="cheat-card danger-card">
+          <div class="cheat-card-header">
+            <div class="cheat-card-name" style="color:var(--danger)">🫥 Hide Pointer <span class="cheat-badge hot">STEALTH</span></div>
+            <div class="cheat-toggle" id="ct-pointer"></div>
+          </div>
+        </div>
+        <div class="cheat-card">
+          <div class="cheat-card-name" style="margin-bottom:8px;">⏳ Fake Suspense Delay</div>
+          <div class="c-range-row">
+            <div class="c-range-label"><span>Delay</span><span id="delay-lbl">0s</span></div>
+            <input type="range" class="cheat-range" id="delay-range" min="0" max="5" step="0.5" value="0">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 05 DANGER ZONE -->
+    <div class="cheat-section">
+      <div class="cheat-section-title">05 // DANGER ZONE</div>
+      <div class="cheat-cards">
+        <div class="cheat-card danger-card">
+          <div class="cheat-card-name" style="color:var(--danger);margin-bottom:10px;">💣 Reset All Weights <span class="cheat-badge hot">DESTRUCT</span></div>
+          <button class="cheat-apply-btn danger" id="reset-weights-btn">RESET ALL WEIGHTS</button>
+        </div>
+        <div class="cheat-card danger-card">
+          <div class="cheat-card-name" style="color:var(--danger);margin-bottom:10px;">🧹 Kill All Cheats <span class="cheat-badge hot">CLEAN</span></div>
+          <button class="cheat-apply-btn danger" id="disable-all-btn">DISABLE ALL CHEATS</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONSOLE LOG -->
+    <div class="cheat-section" style="margin-bottom:0">
+      <div class="cheat-section-title">// CONSOLE LOG</div>
+      <div id="cheat-log">&gt; Console ready. Cheats live.<br>&gt; Wheel state synchronized.</div>
+    </div>
+
+  </div><!-- /cheat-body -->
+
+  <div id="cheat-footer">
+    <div class="cheat-footer-txt">⚠ ADMIN MODE // CHANGES ARE INSTANT &amp; INVISIBLE</div>
+    <div class="cheat-footer-btns">
+      <button id="reset-cheats-btn">RESET</button>
+      <button id="apply-all-btn">APPLY &amp; CLOSE ▶</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ══ MAIN APP ══ -->
+<div id="app">
+  <header>
+    <div class="logo">Spin<span>forge</span></div>
+    <div class="header-actions">
+      <select id="lang-sel">
+        <option value="en">🌐 EN</option><option value="es">🌐 ES</option>
+        <option value="fr">🌐 FR</option><option value="de">🌐 DE</option>
+        <option value="ja">🌐 JA</option><option value="zh">🌐 ZH</option>
+      </select>
+      <button class="btn btn-icon" id="theme-btn">🌙</button>
+      <button class="btn btn-ghost btn-sm" id="export-btn">⬇ Export</button>
+      <button id="cheat-btn" title="Admin Console"><span id="cheat-btn-label">[C]</span><div class="pulse"></div></button>
+    </div>
+  </header>
+
+  <div id="center">
+    <div id="wheel-wrap">
+      <canvas id="wheel"></canvas>
+      <div id="pointer"></div>
+      <button id="spin-btn">SPIN</button>
+    </div>
+    <div id="controls-row">
+      <button class="btn btn-ghost" id="spin-again-btn">↺ <span data-i18n="again">Again</span></button>
+      <div id="timer-display" style="display:none"></div>
+      <button class="btn btn-ghost btn-sm" id="toggle-sound">🔊</button>
+      <button class="btn btn-ghost btn-sm" id="clear-hist-btn">🗑</button>
+    </div>
+  </div>
+
+  <div id="panel">
+    <div class="card">
+      <div class="card-title"><span data-i18n="options">Options</span><span class="badge" id="opt-count">0</span></div>
+      <div id="options-list"></div>
+      <div id="add-opt-row">
+        <input type="text" id="new-opt" placeholder="Add option…" maxlength="30">
+        <button class="btn btn-primary" id="add-btn">+</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="acc-header" id="acc-custom"><div class="card-title" style="margin:0" data-i18n="customize">Customize</div><span class="chevron">▾</span></div>
+      <div class="acc-body" id="acc-custom-body"><div class="acc-inner">
+        <div class="range-row"><div class="range-label"><span data-i18n="speed">Speed</span><span id="speed-val">5</span></div><input type="range" id="speed-range" min="1" max="10" value="5"></div>
+        <div><div class="range-label" style="margin-bottom:8px"><span data-i18n="style">Style</span></div><div class="style-grid"><div class="style-pill active" data-style="flat">Flat</div><div class="style-pill" data-style="neon">Neon</div><div class="style-pill" data-style="glass">Glass</div><div class="style-pill" data-style="dark">Dark</div></div></div>
+        <div><div class="range-label" style="margin-bottom:8px"><span data-i18n="font">Font</span></div><div class="font-grid"><div class="font-pill active" data-font="Syne">Syne</div><div class="font-pill" data-font="'DM Sans'">DM Sans</div><div class="font-pill" data-font="monospace">Mono</div><div class="font-pill" data-font="Georgia">Serif</div></div></div>
+        <div><div class="range-label" style="margin-bottom:8px"><span data-i18n="bg">Background</span></div><div style="display:flex;gap:8px;align-items:center"><input type="file" id="bg-upload" accept="image/*" style="display:none"><button class="btn btn-ghost btn-sm" id="bg-btn">📷</button><input type="color" id="bg-color" value="#0a0a0f"><button class="btn btn-ghost btn-sm" id="bg-clear-btn">✕</button></div></div>
+        <div class="toggle-row"><span data-i18n="confetti">Confetti</span><div class="toggle on" id="toggle-confetti"></div></div>
+        <div class="toggle-row"><span data-i18n="sound">Sound</span><div class="toggle on" id="toggle-sound-card"></div></div>
+        <div class="range-row"><div class="range-label"><span data-i18n="autospin">Auto-spin (sec)</span><span id="autospin-val">Off</span></div><input type="range" id="autospin-range" min="0" max="60" value="0"></div>
+      </div></div>
+    </div>
+
+    <div class="card">
+      <div class="acc-header" id="acc-hist"><div class="card-title" style="margin:0" data-i18n="history">History</div><span class="chevron">▾</span></div>
+      <div class="acc-body" id="acc-hist-body"><div class="acc-inner" style="padding-top:10px">
+        <div id="history-list"><div style="color:var(--text2);font-size:12px">No spins yet.</div></div>
+        <button class="btn btn-ghost btn-sm" id="export-txt-btn" style="width:100%">📋 Export as text</button>
+      </div></div>
+    </div>
+
+    <div class="card">
+      <div class="acc-header" id="acc-preset"><div class="card-title" style="margin:0" data-i18n="presets">Presets</div><span class="chevron">▾</span></div>
+      <div class="acc-body" id="acc-preset-body"><div class="acc-inner" style="padding-top:10px">
+        <div id="preset-list"></div>
+        <div style="display:flex;gap:8px"><input type="text" id="preset-name" placeholder="Preset name…"><button class="btn btn-primary btn-sm" id="save-preset-btn">Save</button></div>
+      </div></div>
+    </div>
+  </div>
+</div>
+
+<div id="modal-overlay">
+  <div id="modal">
+    <div id="modal-emoji">🎉</div>
+    <div id="modal-title" data-i18n="winner">WINNER</div>
+    <div id="modal-result">—</div>
+    <div class="modal-btns">
+      <button class="btn btn-primary" id="modal-again">↺ <span data-i18n="again">Again</span></button>
+      <button class="btn btn-ghost" id="modal-close">✕ <span data-i18n="close">Close</span></button>
+      <button class="btn btn-ghost btn-sm" id="modal-export-img">🖼 Save</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+/* ── i18n ── */
+const i18n={en:{options:'Options',customize:'Customize',speed:'Speed',style:'Style',font:'Font',bg:'Background',confetti:'Confetti',sound:'Sound',autospin:'Auto-spin (sec)',history:'History',presets:'Presets',winner:'WINNER',again:'Again',close:'Close',spin:'SPIN'},es:{options:'Opciones',customize:'Personalizar',speed:'Velocidad',style:'Estilo',font:'Fuente',bg:'Fondo',confetti:'Confeti',sound:'Sonido',autospin:'Auto-giro (seg)',history:'Historial',presets:'Ajustes',winner:'GANADOR',again:'Otra vez',close:'Cerrar',spin:'GIRAR'},fr:{options:'Options',customize:'Personnaliser',speed:'Vitesse',style:'Style',font:'Police',bg:'Arrière-plan',confetti:'Confettis',sound:'Son',autospin:'Auto-spin (sec)',history:'Historique',presets:'Préréglages',winner:'GAGNANT',again:'Encore',close:'Fermer',spin:'TOURNER'},de:{options:'Optionen',customize:'Anpassen',speed:'Geschwindigkeit',style:'Stil',font:'Schrift',bg:'Hintergrund',confetti:'Konfetti',sound:'Ton',autospin:'Auto-Spin (sek)',history:'Verlauf',presets:'Voreinstellungen',winner:'GEWINNER',again:'Nochmal',close:'Schließen',spin:'DREHEN'},ja:{options:'選択肢',customize:'カスタマイズ',speed:'速度',style:'スタイル',font:'フォント',bg:'背景',confetti:'紙吹雪',sound:'音',autospin:'自動スピン(秒)',history:'履歴',presets:'プリセット',winner:'優勝',again:'もう一度',close:'閉じる',spin:'回す'},zh:{options:'选项',customize:'自定义',speed:'速度',style:'样式',font:'字体',bg:'背景',confetti:'彩纸',sound:'声音',autospin:'自动旋转(秒)',history:'历史',presets:'预设',winner:'获胜者',again:'再次',close:'关闭',spin:'旋转'}};
+let lang='en';
+function t(k){return i18n[lang][k]||i18n.en[k]||k;}
+function applyI18n(){document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));document.getElementById('spin-btn').textContent=t('spin');}
+
+/* ── Main State ── */
+let options=[{id:1,name:'Option 1',color:'#7c6aff',weight:1},{id:2,name:'Option 2',color:'#ff6ab0',weight:1},{id:3,name:'Option 3',color:'#6affdc',weight:1},{id:4,name:'Option 4',color:'#ffb86a',weight:1},{id:5,name:'Option 5',color:'#ff6a6a',weight:1},{id:6,name:'Option 6',color:'#6aaeff',weight:1}];
+let nextId=7,spinning=false,currentAngle=0;
+let spinFont='Syne',wheelStyle='flat',speedFactor=5;
+let soundOn=true,confettiOn=true,darkMode=true;
+let spinHistory=[],presets=JSON.parse(localStorage.getItem('sf_presets')||'[]');
+let autoSpinTimer=null,autoSpinSec=0;
+
+/* ── CHEAT STATE ── */
+const ch={
+  biasOn:false,
+  forceOn:false, forceId:'',
+  neverOn:false, neverList:[],
+  instantOn:false,
+  ghostOn:false,
+  confettiOn:false,
+  pointerHide:false,
+  delay:0,
+  seq:[], seqIdx:0,
+};
+
+function anyCheatActive(){
+  return ch.biasOn||ch.forceOn||ch.neverOn||ch.instantOn||ch.ghostOn||ch.confettiOn||ch.pointerHide||ch.delay>0||ch.seq.length>0;
+}
+function refreshCheatBadge(){
+  const active=anyCheatActive();
+  document.getElementById('cheat-btn').classList.toggle('cheating',active);
+  document.getElementById('pointer').style.opacity=ch.pointerHide?'0':'1';
+}
+
+/* ── CHEAT PANEL ── */
+document.getElementById('cheat-btn').onclick=openCP;
+document.getElementById('cheat-close').onclick=closeCP;
+document.getElementById('apply-all-btn').onclick=()=>{refreshCheatBadge();closeCP();toast(anyCheatActive()?'⚡ Cheats active':'No cheats active');};
+document.getElementById('reset-cheats-btn').onclick=nukeAllCheats;
+document.getElementById('cheat-overlay').addEventListener('click',e=>{if(e.target===document.getElementById('cheat-overlay'))closeCP();});
+
+function openCP(){buildCheatUI();document.getElementById('cheat-overlay').classList.add('show');clog('> Panel opened. Wheel synced.');}
+function closeCP(){document.getElementById('cheat-overlay').classList.remove('show');}
+
+function buildCheatUI(){
+  /* Weight list */
+  document.getElementById('weight-list').innerHTML=options.map(o=>`
+    <div class="weight-row">
+      <div class="weight-swatch" style="background:${o.color}"></div>
+      <div class="weight-name">${o.name}</div>
+      <input type="range" class="weight-slider" min="1" max="100" value="${o.weight}" data-id="${o.id}">
+      <div class="weight-pct" id="wp-${o.id}">${o.weight}%</div>
+    </div>`).join('');
+  document.querySelectorAll('.weight-slider').forEach(sl=>{
+    sl.oninput=e=>{
+      const o=options.find(x=>x.id==e.target.dataset.id);
+      if(o){o.weight=+e.target.value;const lbl=document.getElementById('wp-'+o.id);if(lbl)lbl.textContent=o.weight+'%';clog(`> [${o.name}] weight → ${o.weight}`);}
+    };
+  });
+
+  /* Force select */
+  document.getElementById('force-select').innerHTML='<option value="">— Select forced winner —</option>'+
+    options.map(o=>`<option value="${o.id}"${ch.forceId==o.id?' selected':''}>${o.name}</option>`).join('');
+  document.getElementById('force-select').onchange=e=>{ch.forceId=e.target.value;clog(`> Force-win: [${e.target.options[e.target.selectedIndex].text}]`);};
+
+  /* Never win list */
+  document.getElementById('neverwin-list').innerHTML=options.map(o=>`
+    <div class="nw-row">
+      <div class="nw-dot" style="background:${o.color}"></div>
+      <div class="nw-name">${o.name}</div>
+      <div class="cheat-toggle ct-small${ch.neverList.includes(o.id)?' on':''}" data-nwid="${o.id}"></div>
+    </div>`).join('');
+  document.querySelectorAll('[data-nwid]').forEach(el=>{
+    el.onclick=()=>{
+      el.classList.toggle('on');
+      const id=parseInt(el.dataset.nwid);
+      if(el.classList.contains('on')){if(!ch.neverList.includes(id))ch.neverList.push(id);}
+      else ch.neverList=ch.neverList.filter(x=>x!==id);
+      clog(`> Never-win [${options.find(o=>o.id===id)?.name}]: ${el.classList.contains('on')?'ON':'OFF'}`);
+    };
+  });
+
+  /* Sequence */
+  renderSeq();
+
+  /* Sync toggles */
+  ['ct-bias','ct-force','ct-neverwin','ct-instant','ct-ghost','ct-confetti','ct-pointer'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(!el) return;
+    const key={
+      'ct-bias':'biasOn','ct-force':'forceOn','ct-neverwin':'neverOn',
+      'ct-instant':'instantOn','ct-ghost':'ghostOn',
+      'ct-confetti':'confettiOn','ct-pointer':'pointerHide'
+    }[id];
+    el.classList.toggle('on',ch[key]);
+    el.onclick=()=>{ch[key]=!ch[key];el.classList.toggle('on',ch[key]);clog(`> ${key}: ${ch[key]?'ON':'OFF'}`);refreshCheatBadge();};
+  });
+
+  document.getElementById('delay-range').value=ch.delay;
+  document.getElementById('delay-lbl').textContent=ch.delay+'s';
+  document.getElementById('delay-range').oninput=e=>{ch.delay=parseFloat(e.target.value);document.getElementById('delay-lbl').textContent=ch.delay+'s';refreshCheatBadge();};
+
+  document.getElementById('reset-weights-btn').onclick=()=>{options.forEach(o=>o.weight=1);buildCheatUI();clog('> All weights → 1.');toast('Weights reset');};
+  document.getElementById('disable-all-btn').onclick=nukeAllCheats;
+  document.getElementById('add-seq-btn').onclick=addSeqSlot;
+}
+
+function nukeAllCheats(){
+  Object.assign(ch,{biasOn:false,forceOn:false,forceId:'',neverOn:false,neverList:[],instantOn:false,ghostOn:false,confettiOn:false,pointerHide:false,delay:0,seq:[],seqIdx:0});
+  options.forEach(o=>o.weight=1);
+  buildCheatUI();refreshCheatBadge();
+  clog('> ALL CHEATS KILLED. State clean.');toast('All cheats disabled');
+}
+
+function renderSeq(){
+  const el=document.getElementById('sequence-slots');
+  if(!el) return;
+  el.innerHTML=ch.seq.map((sid,i)=>`
+    <div class="seq-slot">
+      <span class="seq-num">#${i+1}</span>
+      <select class="cheat-select" style="flex:1" data-si="${i}">
+        <option value="">— any —</option>
+        ${options.map(o=>`<option value="${o.id}"${sid==o.id?' selected':''}>${o.name}</option>`).join('')}
+      </select>
+      <button class="seq-del" data-si="${i}">✕</button>
+    </div>`).join('');
+  el.querySelectorAll('select[data-si]').forEach(s=>s.onchange=e=>{ch.seq[+e.target.dataset.si]=+e.target.value||'';});
+  el.querySelectorAll('.seq-del').forEach(b=>b.onclick=()=>{ch.seq.splice(+b.dataset.si,1);renderSeq();clog(`> Sequence slot removed.`);});
+}
+function addSeqSlot(){if(ch.seq.length>=10){clog('> Max 10 slots.');return;}ch.seq.push('');renderSeq();}
+
+function clog(msg){
+  const el=document.getElementById('cheat-log');
+  const t=new Date().toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  el.innerHTML+=`<br>[${t}] ${msg}`;el.scrollTop=el.scrollHeight;
+}
+
+/* ── WEIGHTED RANDOM ── */
+function getWinner(){
+  /* Sequence */
+  if(ch.seq.length>0){
+    const sid=ch.seq[ch.seqIdx%ch.seq.length];ch.seqIdx++;
+    const idx=options.findIndex(o=>o.id==sid);
+    if(idx!==-1){clog(`> SEQ forced: [${options[idx].name}]`);return idx;}
+  }
+  /* Force */
+  if(ch.forceOn&&ch.forceId){
+    const idx=options.findIndex(o=>o.id==ch.forceId);
+    if(idx!==-1){clog(`> FORCE win: [${options[idx].name}]`);return idx;}
+  }
+  /* Pool */
+  let pool=options.map((o,i)=>({i,w:ch.biasOn?Math.max(1,o.weight):1,id:o.id}));
+  if(ch.neverOn&&ch.neverList.length){const f=pool.filter(p=>!ch.neverList.includes(p.id));if(f.length)pool=f;}
+  const total=pool.reduce((a,b)=>a+b.w,0);
+  let r=Math.random()*total;
+  for(const p of pool){r-=p.w;if(r<=0)return p.i;}
+  return pool[pool.length-1].i;
+}
+
+/* ── CANVAS ── */
+const canvas=document.getElementById('wheel'),ctx=canvas.getContext('2d');
+function setCanvasSize(){
+  const wrap=document.getElementById('wheel-wrap');
+  const s=Math.min(480,wrap.clientWidth);
+  canvas.width=s*devicePixelRatio;canvas.height=s*devicePixelRatio;
+  canvas.style.width=s+'px';canvas.style.height=s+'px';
+  ctx.scale(devicePixelRatio,devicePixelRatio);
+  drawWheel(currentAngle);
+}
+window.addEventListener('resize',setCanvasSize);
+
+function drawWheel(angle){
+  const n=options.length;if(!n){ctx.clearRect(0,0,canvas.width,canvas.height);return;}
+  const sz=canvas.width/devicePixelRatio,cx=sz/2,cy=sz/2,r=sz/2-4;
+  ctx.clearRect(0,0,sz,sz);
+  const arc=(Math.PI*2)/n;
+  options.forEach((opt,i)=>{
+    const s=angle+i*arc-Math.PI/2,e=s+arc;
+    ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,s,e);ctx.closePath();
+    if(wheelStyle==='glass'){const g=ctx.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,'rgba(255,255,255,.12)');g.addColorStop(1,opt.color+'cc');ctx.fillStyle=g;}
+    else if(wheelStyle==='dark')ctx.fillStyle='#1a1a2e';
+    else ctx.fillStyle=opt.color;
+    ctx.fill();
+    ctx.strokeStyle=darkMode?'rgba(0,0,0,.3)':'rgba(255,255,255,.3)';ctx.lineWidth=2;ctx.stroke();
+    if(wheelStyle==='neon'){ctx.shadowColor=opt.color;ctx.shadowBlur=16;ctx.strokeStyle=opt.color+'88';ctx.lineWidth=3;ctx.stroke();ctx.shadowBlur=0;}
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(s+arc/2);
+    const mr=r-20;
+    ctx.font=`bold ${cfs(opt.name,n)}px ${spinFont}`;
+    ctx.fillStyle=txtColor(opt.color,wheelStyle,darkMode);
+    ctx.textAlign='right';ctx.textBaseline='middle';ctx.shadowBlur=0;
+    ctx.fillText(opt.name,mr-8,0);ctx.restore();
+  });
+  ctx.beginPath();ctx.arc(cx,cy,24,0,Math.PI*2);
+  ctx.fillStyle=darkMode?'#12121a':'#fff';ctx.fill();
+  ctx.strokeStyle='rgba(124,106,255,.5)';ctx.lineWidth=3;ctx.stroke();
+}
+function cfs(t,n){const b=Math.max(8,Math.min(16,200/n));return t.length>12?Math.max(7,b-3):t.length>8?Math.max(8,b-1):b;}
+function txtColor(hex,style,dark){if(style==='dark')return'#fff';const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return(0.299*r+0.587*g+0.114*b)/255>0.55?'#111':'#fff';}
+
+/* ── SPIN ── */
+function spin(){
+  if(spinning||options.length<2)return;
+  spinning=true;document.getElementById('spin-btn').disabled=true;
+  const winner=getWinner();
+  const n=options.length,arc=(Math.PI*2)/n;
+
+  // Pointer is at top (12 o'clock = -PI/2 in canvas coords).
+  // Slice i starts at: currentAngle + i*arc - PI/2
+  // We want the CENTER of the winner slice at exactly -PI/2 (top).
+  // Center of slice i (in wheel-space, ignoring currentAngle) = i*arc - PI/2 + arc/2
+  // We need: finalAngle + i*arc - PI/2 + arc/2 ≡ -PI/2  (mod 2PI)
+  // => finalAngle = -(i*arc + arc/2) + 0   => finalAngle = -winner*arc - arc/2
+  const targetAngle = -winner * arc - arc / 2;
+
+  // How far do we need to rotate from currentAngle to targetAngle (always forward / positive)?
+  const diff = ((targetAngle - currentAngle) % (Math.PI*2) + Math.PI*2) % (Math.PI*2);
+  const extra = (5 + speedFactor) * Math.PI * 2;
+  const totalRot = extra + diff;
+  const finalA = currentAngle + totalRot;
+  const dur=ch.instantOn?50:(3000+speedFactor*300);
+  if(soundOn)playSpinSound();
+  const t0=performance.now(),a0=currentAngle;
+  function frame(now){
+    const t=Math.min((now-t0)/dur,1);
+    currentAngle=a0+totalRot*(1-Math.pow(1-t,4));
+    drawWheel(currentAngle);
+    if(t<1)requestAnimationFrame(frame);
+    else{currentAngle=finalA%(Math.PI*2);spinning=false;document.getElementById('spin-btn').disabled=false;const fin=()=>onResult(winner);ch.delay>0?setTimeout(fin,ch.delay*1000):fin();}
+  }
+  requestAnimationFrame(frame);
+}
+
+function onResult(idx){
+  const opt=options[idx];
+  if(soundOn)playWinSound();
+  if(confettiOn||ch.confettiOn)launchConfetti(opt.color,ch.confettiOn);
+  addHistory(opt);showModal(opt);scheduleAutoSpin();
+}
+
+/* ── MODAL ── */
+function showModal(opt){
+  document.getElementById('modal-result').textContent=opt.name;
+  document.getElementById('modal-emoji').textContent=['🎉','🏆','⭐','🎊','✨','🥇'][Math.floor(Math.random()*6)];
+  document.getElementById('modal-overlay').classList.add('show');
+}
+document.getElementById('modal-close').onclick=()=>document.getElementById('modal-overlay').classList.remove('show');
+document.getElementById('modal-again').onclick=()=>{document.getElementById('modal-overlay').classList.remove('show');setTimeout(spin,200);};
+document.getElementById('spin-again-btn').onclick=()=>spin();
+
+/* ── HISTORY ── */
+function addHistory(opt){const now=new Date(),time=now.getHours()+':'+(now.getMinutes()+'').padStart(2,'0');spinHistory.unshift({name:opt.name,color:opt.color,time});renderHistory();}
+function renderHistory(){const el=document.getElementById('history-list');if(!spinHistory.length){el.innerHTML='<div style="color:var(--text2);font-size:12px">No spins yet.</div>';return;}el.innerHTML=spinHistory.slice(0,20).map(h=>`<div class="hist-item"><div class="hist-dot" style="background:${h.color}"></div><span>${h.name}</span><span class="hist-time">${h.time}</span></div>`).join('');}
+document.getElementById('clear-hist-btn').onclick=()=>{spinHistory=[];renderHistory();toast('History cleared');};
+document.getElementById('export-txt-btn').onclick=()=>{if(!spinHistory.length){toast('No history');return;}dl('spinforge-history.txt',spinHistory.map(h=>`[${h.time}] ${h.name}`).join('\n'));};
+
+/* ── OPTIONS ── */
+function renderOptions(){
+  document.getElementById('opt-count').textContent=options.length;
+  document.getElementById('options-list').innerHTML=options.map(opt=>`
+    <div class="opt-item">
+      <input type="color" class="opt-swatch" value="${opt.color}" data-id="${opt.id}">
+      <input type="text" class="opt-name" value="${opt.name}" maxlength="30" data-id="${opt.id}">
+      <button class="opt-del" data-id="${opt.id}">✕</button>
+    </div>`).join('');
+  document.querySelectorAll('.opt-swatch').forEach(el=>el.oninput=e=>{const o=options.find(x=>x.id==e.target.dataset.id);if(o){o.color=e.target.value;drawWheel(currentAngle);}});
+  document.querySelectorAll('.opt-name').forEach(el=>el.oninput=e=>{const o=options.find(x=>x.id==e.target.dataset.id);if(o){o.name=e.target.value;drawWheel(currentAngle);}});
+  document.querySelectorAll('.opt-del').forEach(el=>el.onclick=e=>{if(options.length<=2){toast('Min 2 options');return;}options=options.filter(o=>o.id!=e.target.dataset.id);renderOptions();drawWheel(currentAngle);});
+}
+document.getElementById('add-btn').onclick=addOpt;
+document.getElementById('new-opt').addEventListener('keydown',e=>{if(e.key==='Enter')addOpt();});
+function addOpt(){const inp=document.getElementById('new-opt'),name=inp.value.trim();if(!name)return;const cols=['#7c6aff','#ff6ab0','#6affdc','#ffb86a','#ff6a6a','#6aaeff','#b06aff','#6aff9e'];options.push({id:nextId++,name,color:cols[options.length%cols.length],weight:1});inp.value='';renderOptions();drawWheel(currentAngle);}
+
+/* ── CUSTOMIZE ── */
+document.getElementById('speed-range').oninput=e=>{speedFactor=+e.target.value;document.getElementById('speed-val').textContent=e.target.value;};
+document.querySelectorAll('.font-pill').forEach(p=>p.onclick=()=>{document.querySelectorAll('.font-pill').forEach(x=>x.classList.remove('active'));p.classList.add('active');spinFont=p.dataset.font;drawWheel(currentAngle);});
+document.querySelectorAll('.style-pill').forEach(p=>p.onclick=()=>{document.querySelectorAll('.style-pill').forEach(x=>x.classList.remove('active'));p.classList.add('active');wheelStyle=p.dataset.style;const w=document.getElementById('wheel-wrap');const ca=w.classList.contains('cheat-active');w.className='';if(ca)w.classList.add('cheat-active');if(wheelStyle==='neon')w.classList.add('neon');if(wheelStyle==='glass')w.classList.add('glass');drawWheel(currentAngle);});
+document.getElementById('bg-btn').onclick=()=>document.getElementById('bg-upload').click();
+document.getElementById('bg-upload').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{const l=document.getElementById('bg-layer');l.style.backgroundImage=`url(${ev.target.result})`;l.classList.add('active');};r.readAsDataURL(f);};
+document.getElementById('bg-color').oninput=e=>document.body.style.setProperty('--bg',e.target.value);
+document.getElementById('bg-clear-btn').onclick=()=>{document.getElementById('bg-layer').classList.remove('active');document.getElementById('bg-layer').style.backgroundImage='';};
+function mkT(id,cb){const el=document.getElementById(id);el.onclick=()=>{el.classList.toggle('on');cb(el.classList.contains('on'));};}
+mkT('toggle-confetti',v=>confettiOn=v);
+mkT('toggle-sound-card',v=>soundOn=v);
+document.getElementById('toggle-sound').onclick=()=>{soundOn=!soundOn;document.getElementById('toggle-sound').textContent=soundOn?'🔊':'🔇';document.getElementById('toggle-sound-card').classList[soundOn?'add':'remove']('on');};
+document.getElementById('autospin-range').oninput=e=>{autoSpinSec=+e.target.value;document.getElementById('autospin-val').textContent=autoSpinSec?autoSpinSec+'s':'Off';clearAS();};
+function scheduleAutoSpin(){if(!autoSpinSec)return;clearAS();let rem=autoSpinSec;const d=document.getElementById('timer-display');d.style.display='block';d.textContent=rem+'s';autoSpinTimer=setInterval(()=>{rem--;d.textContent=rem+'s';if(rem<=0){clearAS();spin();}},1000);}
+function clearAS(){if(autoSpinTimer){clearInterval(autoSpinTimer);autoSpinTimer=null;}const d=document.getElementById('timer-display');if(!autoSpinSec)d.style.display='none';else d.textContent=autoSpinSec+'s';}
+
+/* Theme */
+document.getElementById('theme-btn').onclick=()=>{darkMode=!darkMode;document.body.classList.toggle('light',!darkMode);document.getElementById('theme-btn').textContent=darkMode?'🌙':'☀️';drawWheel(currentAngle);};
+
+/* Presets */
+function renderPresets(){const el=document.getElementById('preset-list');if(!presets.length){el.innerHTML='<div style="color:var(--text2);font-size:12px">No presets saved.</div>';return;}el.innerHTML=presets.map((p,i)=>`<div class="preset-item" data-i="${i}"><span class="preset-icon">💾</span><span>${p.name}</span><button class="preset-del" data-i="${i}">✕</button></div>`).join('');el.querySelectorAll('.preset-item').forEach(el2=>el2.onclick=e=>{if(e.target.classList.contains('preset-del'))return;loadPreset(+el2.dataset.i);});el.querySelectorAll('.preset-del').forEach(btn=>btn.onclick=e=>{e.stopPropagation();presets.splice(+btn.dataset.i,1);localStorage.setItem('sf_presets',JSON.stringify(presets));renderPresets();});}
+document.getElementById('save-preset-btn').onclick=()=>{const name=document.getElementById('preset-name').value.trim()||'Preset '+(presets.length+1);presets.push({name,options:JSON.parse(JSON.stringify(options))});localStorage.setItem('sf_presets',JSON.stringify(presets));document.getElementById('preset-name').value='';renderPresets();toast('Preset saved!');};
+function loadPreset(i){options=JSON.parse(JSON.stringify(presets[i].options));nextId=Math.max(...options.map(o=>o.id))+1;renderOptions();drawWheel(currentAngle);toast('Preset loaded!');}
+
+/* Export */
+document.getElementById('export-btn').onclick=()=>{const a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download='spinforge-wheel.png';a.click();toast('Wheel saved!');};
+document.getElementById('modal-export-img').onclick=()=>{const res=document.getElementById('modal-result').textContent;const tc=document.createElement('canvas');tc.width=600;tc.height=200;const c=tc.getContext('2d');c.fillStyle='#0a0a0f';c.fillRect(0,0,600,200);c.font='bold 40px Syne,sans-serif';c.fillStyle='#7c6aff';c.textAlign='center';c.textBaseline='middle';c.fillText('🏆 '+res,300,100);const a=document.createElement('a');a.href=tc.toDataURL();a.download='spinforge-result.png';a.click();};
+function dl(f,t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t]));a.download=f;a.click();}
+
+/* Accordions */
+function makeAcc(h,b){const he=document.getElementById(h),be=document.getElementById(b);he.onclick=()=>{he.classList.toggle('open');be.classList.toggle('open');};he.classList.add('open');be.classList.add('open');}
+makeAcc('acc-custom','acc-custom-body');makeAcc('acc-hist','acc-hist-body');makeAcc('acc-preset','acc-preset-body');
+
+/* Lang */
+document.getElementById('lang-sel').onchange=e=>{lang=e.target.value;applyI18n();};
+
+/* Keyboard */
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&e.target.tagName!=='INPUT'){e.preventDefault();spin();}
+  if(e.key==='Escape'){document.getElementById('modal-overlay').classList.remove('show');closeCP();}
+});
+
+/* Sound */
+let audioCtx;
+function getAC(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();return audioCtx;}
+function playSpinSound(){try{const ac=getAC(),o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.type='sine';o.frequency.setValueAtTime(400,ac.currentTime);o.frequency.exponentialRampToValueAtTime(200,ac.currentTime+0.3);g.gain.setValueAtTime(0.15,ac.currentTime);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+0.3);o.start();o.stop(ac.currentTime+0.3);}catch(e){}}
+function playWinSound(){try{const ac=getAC();[523,659,784,1047].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.type='sine';o.frequency.value=f;const t=ac.currentTime+i*0.12;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.12,t+0.05);g.gain.exponentialRampToValueAtTime(0.001,t+0.25);o.start(t);o.stop(t+0.3);});}catch(e){}}
+
+/* Confetti */
+const cC=document.getElementById('confetti'),cX=cC.getContext('2d');
+cC.width=innerWidth;cC.height=innerHeight;
+window.addEventListener('resize',()=>{cC.width=innerWidth;cC.height=innerHeight;});
+let parts=[];
+function launchConfetti(col,mega=false){
+  const count=mega?300:150,colors=[col,'#7c6aff','#ff6ab0','#6affdc','#ffb86a','#fff'];
+  for(let i=0;i<count;i++)parts.push({x:Math.random()*innerWidth,y:-10,vx:(Math.random()-.5)*6,vy:Math.random()*4+2,color:colors[i%colors.length],r:Math.random()*6+3,rot:Math.random()*360,vr:(Math.random()-.5)*8,life:1});
+  confAnim();
+}
+function confAnim(){
+  cX.clearRect(0,0,cC.width,cC.height);
+  parts=parts.filter(p=>p.life>0.01);
+  parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;p.vy+=0.1;p.life-=0.008;cX.save();cX.translate(p.x,p.y);cX.rotate(p.rot*Math.PI/180);cX.globalAlpha=p.life;cX.fillStyle=p.color;cX.fillRect(-p.r/2,-p.r/2,p.r,p.r*.5);cX.restore();});
+  if(parts.length)requestAnimationFrame(confAnim);else cX.clearRect(0,0,cC.width,cC.height);
+}
+
+/* Toast */
+let tT;
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>el.classList.remove('show'),2200);}
+
+/* Spin btn */
+document.getElementById('spin-btn').onclick=spin;
+
+/* INIT */
+renderOptions();renderPresets();renderHistory();applyI18n();
+setTimeout(()=>{setCanvasSize();drawWheel(0);},50);
+</script>
+</body>
+</html>
